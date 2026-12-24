@@ -1,0 +1,21 @@
+name: Nearby HelpUp Android
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NearbyHelpUp
+          path: android/NearbyHelpUp.apk
