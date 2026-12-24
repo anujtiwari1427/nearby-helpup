@@ -1,5 +1,6 @@
+import { Mark } from './Neighborhood';
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
   Lock, 
@@ -20,10 +21,17 @@ import { api } from '../services/api';
 export const Login: React.FC = () => {
   const { login, signup, googleSignIn, phoneSignIn } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = new URLSearchParams();
+  for (const key of ['search', 'category']) {
+    const value = params.get(key);
+    if (value) next.set(key, value);
+  }
+  const destination = next.size ? '/home?' + next.toString() : '/home';
   
   // Method switching ('email' | 'phone')
   const [loginMethod, setLoginMethod] = useState<'email' | 'phone'>('email');
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(params.get("join") === "1");
   
   // Email fields
   const [email, setEmail] = useState('');
@@ -149,7 +157,7 @@ export const Login: React.FC = () => {
           await login(email, password);
         }
       }
-      navigate('/home');
+      navigate(destination, { replace: true });
     } catch (err: any) {
       setError(err.message || 'Authentication failed. Please verify fields.');
     } finally {
@@ -174,7 +182,7 @@ export const Login: React.FC = () => {
               setError('');
               try {
                 await googleSignIn({ credential: response.credential });
-                navigate('/home');
+                navigate(destination, { replace: true });
               } catch (err: any) {
                 setError(err.message || 'Google authentication failed');
                 setLoading(false);
@@ -216,7 +224,7 @@ export const Login: React.FC = () => {
         name: account.name || account.email.split('@')[0],
         picture: account.photo || `https://api.dicebear.com/7.x/adventurer/svg?seed=${account.email.split('@')[0]}`,
       });
-      navigate('/home');
+      navigate(destination, { replace: true });
     } catch (err: any) {
       setError(err.message || 'Google Sign-In failed');
       setLoading(false);
@@ -236,31 +244,20 @@ export const Login: React.FC = () => {
   };
 
   // Shared input class with gradient focus ring
-  const inputClass = "h-10 w-full rounded-xl bg-slate-50/80 border border-slate-200/60 pl-10 pr-4 text-xs outline-none transition-all duration-300 focus:border-indigo-500/50 focus:bg-white focus:shadow-[0_0_0_3px_rgba(79,70,229,0.08),0_0_20px_-4px_rgba(79,70,229,0.12)] dark:bg-slate-900/80 dark:border-slate-800/60 dark:text-white dark:focus:bg-slate-950 dark:focus:border-indigo-500/40 dark:focus:shadow-[0_0_0_3px_rgba(79,70,229,0.1),0_0_20px_-4px_rgba(79,70,229,0.08)]";
-  const inputClassNoIcon = "h-10 w-full rounded-xl bg-slate-50/80 border border-slate-200/60 px-4 text-xs outline-none transition-all duration-300 focus:border-indigo-500/50 focus:bg-white focus:shadow-[0_0_0_3px_rgba(79,70,229,0.08),0_0_20px_-4px_rgba(79,70,229,0.12)] dark:bg-slate-900/80 dark:border-slate-800/60 dark:text-white dark:focus:bg-slate-950 dark:focus:border-indigo-500/40 dark:focus:shadow-[0_0_0_3px_rgba(79,70,229,0.1),0_0_20px_-4px_rgba(79,70,229,0.08)]";
+  const inputClass = "h-12 w-full rounded-xl bg-slate-50/80 border border-slate-200/60 pl-10 pr-4 text-base outline-none transition-all duration-300 focus:border-indigo-500/50 focus:bg-white focus:shadow-[0_0_0_3px_rgba(79,70,229,0.08),0_0_20px_-4px_rgba(79,70,229,0.12)] dark:bg-slate-900/80 dark:border-slate-800/60 dark:text-white dark:focus:bg-slate-950 dark:focus:border-indigo-500/40 dark:focus:shadow-[0_0_0_3px_rgba(79,70,229,0.1),0_0_20px_-4px_rgba(79,70,229,0.08)]";
+  const inputClassNoIcon = "h-12 w-full rounded-xl bg-slate-50/80 border border-slate-200/60 px-4 text-base outline-none transition-all duration-300 focus:border-indigo-500/50 focus:bg-white focus:shadow-[0_0_0_3px_rgba(79,70,229,0.08),0_0_20px_-4px_rgba(79,70,229,0.12)] dark:bg-slate-900/80 dark:border-slate-800/60 dark:text-white dark:focus:bg-slate-950 dark:focus:border-indigo-500/40 dark:focus:shadow-[0_0_0_3px_rgba(79,70,229,0.1),0_0_20px_-4px_rgba(79,70,229,0.08)]";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 dark:bg-slate-950 transition-colors relative overflow-hidden">
-      {/* Animated gradient mesh background */}
-      <div className="absolute inset-0 ambient-mesh" />
-      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-indigo-500/12 rounded-full blur-[140px] pointer-events-none animate-glow-pulse" />
-      <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-purple-500/10 rounded-full blur-[120px] pointer-events-none animate-glow-pulse delay-300" />
-      <div className="absolute top-1/2 left-0 w-[300px] h-[300px] bg-pink-500/6 rounded-full blur-[100px] pointer-events-none animate-glow-pulse delay-500" />
-
       <div className="w-full max-w-md relative z-10">
-        
-        {/* Brand Header with glow halo */}
-        <div className="flex flex-col items-center mb-8 animate-fade-in">
-          <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white text-3xl shadow-xl mb-4 animate-float">
-            🤝
-            <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 opacity-30 blur-xl scale-150" />
-            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 blur-md" />
-          </div>
+        <Link to="/" className="inline-flex py-3 mb-5 text-sm font-semibold text-teal-700 dark:text-teal-300">← Back to Nearby HelpUp</Link>
+        <div className="flex flex-col items-center gap-2 text-center mb-6">
+          <Mark/>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             {isSignUp ? 'Create a HelpUp Account' : 'Welcome back to HelpUp'}
           </h2>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            {isSignUp ? 'Join your local university sharing network' : 'Sign in to access nearby borrows and offers'}
+            {isSignUp ? 'Join your local university sharing network' : 'Sign in to borrow, share and meet neighbors'}
           </p>
         </div>
 
