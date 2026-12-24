@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -44,7 +44,8 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 const LayoutWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const location = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
+  React.useEffect(() => { menu.current?.close(); }, [location.pathname]);
 
   // Landing & Login pages do not display default dashboard frame
   const isPlainPage = location.pathname === '/' || location.pathname === '/login';
@@ -58,38 +59,17 @@ const LayoutWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       {/* Desktop Sidebar */}
       <Sidebar />
 
-      {/* Slide-in Mobile Sidebar */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden bg-slate-950/60 backdrop-blur-sm">
-          <div className="w-64 bg-white dark:bg-slate-950 h-full p-6 flex flex-col relative animate-slide-in">
-            <button 
-              onClick={() => setMobileMenuOpen(false)}
-              className="absolute right-4 top-4 p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900 rounded-lg"
-            >
-              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            <div className="flex-1 mt-8">
-              {/* Insert Sidebar content natively for mobile menu */}
-              <div className="flex items-center gap-3 mb-8">
-                <span className="text-2xl">🤝</span>
-                <span className="text-lg font-bold">HelpUp</span>
-              </div>
-              <div className="flex flex-col gap-3 font-semibold text-sm">
-                <a href="/home" className="p-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900">Dashboard</a>
-                <a href="/emergency" className="p-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900 text-rose-500">Emergency Board</a>
-                <a href="/chat" className="p-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900">Chat Room</a>
-                <a href={`/profile/${user.id}`} className="p-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900">My Profile</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <dialog ref={menu} aria-label="Main menu" className="m-0 max-h-none h-dvh w-72 max-w-[92vw] bg-white dark:bg-slate-950 text-inherit backdrop:bg-slate-950/50"
+        onClick={event => {
+          if (event.target === event.currentTarget || (event.target as Element).closest('a')) menu.current?.close();
+        }}>
+        <button aria-label="Close menu" className="absolute top-5 right-2 size-11 text-2xl" onClick={() => menu.current?.close()}>×</button>
+        <Sidebar mobile />
+      </dialog>
 
       {/* Main content body frame */}
       <div className="flex-1 flex flex-col md:pl-64 min-w-0">
-        <Navbar onMobileMenuToggle={() => setMobileMenuOpen(true)} />
+        <Navbar onMobileMenuToggle={() => menu.current?.showModal()} />
         <main className="flex-1 flex flex-col overflow-y-auto">
           {children}
         </main>

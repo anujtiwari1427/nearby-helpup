@@ -32,7 +32,7 @@ export const Home: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(searchParamVal);
   const [searchAlternatives, setSearchAlternatives] = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(searchParams.get('category'));
   const [selectedType, setSelectedType] = useState<string>('all');
   const [radius, setRadius] = useState<number>(5.0); // km
   const [isAiParsed, setIsAiParsed] = useState(false);
@@ -58,6 +58,8 @@ export const Home: React.FC = () => {
     { name: 'Education', emoji: '🎓' },
     { name: 'Services', emoji: '🛠️' }
   ];
+
+  useEffect(() => { setSearchQuery(searchParamVal); }, [searchParamVal]);
 
   // Fetch active listings
   const fetchListingsData = async () => {
@@ -291,7 +293,7 @@ export const Home: React.FC = () => {
             Hello, <span className="bg-gradient-to-r from-indigo-600 via-purple-500 to-pink-500 bg-clip-text text-transparent animate-gradient bg-[length:200%_200%]">{user?.name || 'Neighbor'}</span> 👋
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Explore resources, meetups, and emergency requests happening in your community circle.
+            Find items, events and requests near you.
           </p>
         </div>
         <Link
@@ -669,7 +671,7 @@ export const Home: React.FC = () => {
         <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-450">Browse Categories</span>
         <div className="flex items-center gap-2.5 overflow-x-auto pb-2 scrollbar-none">
           <button
-            onClick={() => setSelectedCategory(null)}
+            aria-pressed={selectedCategory === null} onClick={() => setSelectedCategory(null)}
             className={`rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap transition-all duration-300 border ${
               selectedCategory === null
                 ? 'bg-gradient-to-r from-indigo-600 to-purple-500 text-white border-transparent shadow-md shadow-indigo-500/20'
@@ -681,7 +683,7 @@ export const Home: React.FC = () => {
           {categories.map((c) => (
             <button
               key={c.name}
-              onClick={() => setSelectedCategory(c.name)}
+              aria-pressed={selectedCategory === c.name} onClick={() => setSelectedCategory(c.name)}
               className={`rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap transition-all duration-300 border ${
                 selectedCategory === c.name
                   ? 'bg-gradient-to-r from-indigo-600 to-purple-500 text-white border-transparent shadow-md shadow-indigo-500/20'
@@ -791,7 +793,7 @@ export const Home: React.FC = () => {
               <span className="text-3xl">📭</span>
               <h3 className="font-bold text-sm mt-3">No matching listings found</h3>
               <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-                Try widening your search radius range circle or selecting another category.
+                Try a wider radius or a different category.
               </p>
             </div>
           )}

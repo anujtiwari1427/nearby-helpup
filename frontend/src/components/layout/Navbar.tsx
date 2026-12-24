@@ -129,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMobileMenuToggle }) 
       {/* Mobile Menu & Brand Search */}
       <div className="flex items-center gap-4 flex-1 md:flex-initial">
         <button
-          onClick={onMobileMenuToggle}
+          aria-label="Open menu" onClick={onMobileMenuToggle}
           className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100/80 md:hidden dark:text-slate-400 dark:hover:bg-slate-900/50 transition-colors"
         >
           <Menu className="h-5 w-5" />

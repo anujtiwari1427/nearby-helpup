@@ -5,6 +5,17 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --color-indigo-950: var(--color-teal-950);
+  --color-indigo-900: var(--color-teal-900);
+  --color-indigo-800: var(--color-teal-800);
+  --color-indigo-700: var(--color-teal-700);
+  --color-indigo-600: var(--color-teal-600);
+  --color-indigo-500: var(--color-teal-500);
+  --color-indigo-400: var(--color-teal-400);
+  --color-indigo-300: var(--color-teal-300);
+  --color-indigo-200: var(--color-teal-200);
+  --color-indigo-100: var(--color-teal-100);
+  --color-indigo-50: var(--color-teal-50);
   --color-brand-50: #f5f7ff;
   --color-brand-100: #ebf0ff;
   --color-brand-200: #d6e0ff;
@@ -387,4 +398,16 @@ input[type="range"]::-moz-range-thumb {
 
 .dark ::selection {
   background: rgba(129, 140, 248, 0.3);
+}
+
+body:has(dialog[open]) { overflow: hidden; }
+button:enabled { cursor: pointer; }
+:focus-visible { outline: 3px solid #0d9488; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

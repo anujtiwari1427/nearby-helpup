@@ -1,3 +1,4 @@
+import { Mark } from '../../pages/Neighborhood';
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -16,7 +17,7 @@ import {
   Calendar
 } from 'lucide-react';
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{mobile?: boolean}> = ({ mobile }) => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
@@ -26,7 +27,7 @@ export const Sidebar: React.FC = () => {
     { name: 'Communities', path: '/communities', icon: Users },
     { name: 'Local Events', path: '/events', icon: Calendar },
     { name: 'Emergency', path: '/emergency', icon: AlertTriangle, badge: 'Active' },
-    { name: 'Chat Room', path: '/chat', icon: MessageSquare },
+    { name: 'Messages', path: '/chat', icon: MessageSquare },
     { name: 'My Profile', path: `/profile/${user?.id || ''}`, icon: UserIcon },
   ];
 
@@ -37,20 +38,17 @@ export const Sidebar: React.FC = () => {
   };
 
   return (
-    <aside className="fixed left-0 top-0 hidden h-screen w-64 border-r border-slate-200/60 bg-white/80 backdrop-blur-xl p-6 dark:border-slate-800/50 dark:bg-slate-950/90 md:flex md:flex-col justify-between z-30 transition-all duration-300">
+    <aside className={mobile ? "flex min-h-full flex-col justify-between gap-6 p-6" : "fixed left-0 top-0 hidden h-dvh overflow-y-auto w-64 border-r border-slate-200/60 bg-white/80 backdrop-blur-xl p-6 dark:border-slate-800/50 dark:bg-slate-950/90 md:flex md:flex-col justify-between z-30 transition-all duration-300"}>
       <div className="flex flex-col gap-8">
         {/* Brand Logo */}
         <div className="flex items-center gap-3">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-indigo-600 text-white font-extrabold shadow-lg shadow-indigo-500/20 dark:shadow-indigo-500/10">
-            🤝
-            <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-indigo-400 to-purple-600 opacity-0 blur-lg transition-opacity duration-500 group-hover:opacity-50" />
-          </div>
+          <Mark/>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-white font-sans">
               HelpUp
             </h1>
             <p className="text-[10px] uppercase font-semibold bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent tracking-wider">
-              Hyperlocal Assist
+              Nearby sharing
             </p>
           </div>
         </div>
