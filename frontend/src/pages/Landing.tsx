@@ -52,6 +52,7 @@ export function Landing() {
           <div className="suggestions">Try
             {['Bicycle', 'Calculator', 'Drill'].map(term => <Link key={term} to={start + '?search=' + term}>{term}</Link>)}
           </div>
+          <a href="/NearbyHelpUp.apk" download="NearbyHelpUp.apk" className="mt-5 min-h-11 w-fit text-sm font-semibold underline underline-offset-4">Download Android APK · Test build</a>
         </div>
         <Neighborhood/>
       </section>
