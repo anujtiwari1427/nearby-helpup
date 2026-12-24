@@ -35,6 +35,7 @@ class UserUpdate(BaseModel):
     badges: Optional[str] = None
 
 class UserResponse(UserBase):
+    is_admin: bool = False
     id: int
     phone_verified: bool
     identity_verified: bool
