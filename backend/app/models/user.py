@@ -19,6 +19,11 @@ class User(Base):
     bio = Column(String, default="")
     profile_photo = Column(String, default="")
     
+    @property
+    def is_admin(self):
+        from app.core.accounts import has_admin_access
+        return has_admin_access(self.id)
+
     # Location coordinates
     location_lat = Column(Float, nullable=True)
     location_lon = Column(Float, nullable=True)

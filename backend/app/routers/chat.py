@@ -58,6 +58,8 @@ def get_or_create_chat(
     if chat_in.recipient_id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot start a chat with yourself")
         
+    if not db.query(User).filter(User.id == chat_in.recipient_id).first():
+        raise HTTPException(status_code=404, detail="Recipient unavailable")
     # Check if a chat session already exists between these users for this listing
     chat = db.query(Chat).filter(
         ((Chat.user1_id == current_user.id) & (Chat.user2_id == chat_in.recipient_id)) |
