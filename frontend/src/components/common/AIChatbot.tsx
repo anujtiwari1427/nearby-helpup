@@ -99,7 +99,7 @@ export const AIChatbot: React.FC = () => {
           hoverEffect={false}
         >
           {/* Header Panel */}
-          <div className="bg-gradient-to-r from-indigo-600 to-purple-650 p-4 text-white flex items-center justify-between shadow-sm">
+          <div className="bg-brand-600 p-4 text-white flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-2">
               <div className="h-8 w-8 rounded-lg bg-white/20 flex items-center justify-center font-bold">
                 <Sparkles className="h-4.5 w-4.5 text-white" />
@@ -256,7 +256,7 @@ export const AIChatbot: React.FC = () => {
       {/* 2. Floating Toggle Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="h-12 w-12 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 hover:scale-105 text-white flex items-center justify-center transition-all shadow-xl shadow-indigo-550/20"
+        className="h-12 w-12 rounded-full bg-brand-600 hover:bg-brand-700 hover:scale-105 text-white flex items-center justify-center transition-all shadow-md"
         title="AI Assistant Guide"
       >
         {isOpen ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5 animate-pulse" />}

@@ -1,6 +1,6 @@
 export function Mark() {
   return <svg aria-hidden="true" viewBox="0 0 40 44" width="36" height="40">
-    <path fill="#008579" d="M20 44C14 39 1 28 1 19a19 19 0 1 1 38 0c0 9-13 20-19 25"/>
+    <path fill="#48685b" d="M20 44C14 39 1 28 1 19a19 19 0 1 1 38 0c0 9-13 20-19 25"/>
     <path fill="white" d="M20 29C-1 15 16 8 20 16c4-8 21-1 0 13"/>
   </svg>;
 }
