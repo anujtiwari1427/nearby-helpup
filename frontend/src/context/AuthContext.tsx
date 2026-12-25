@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api } from '../services/api';
+import { api, ApiError } from '../services/api';
 
 interface UserType {
   id: number;
+  is_admin?: boolean;
   email: string;
   username: string;
   name: string;
@@ -25,8 +26,6 @@ interface AuthContextType {
   loading: boolean;
   login: (emailOrUsername: string, password: string) => Promise<void>;
   signup: (userData: any) => Promise<void>;
-  googleSignIn: (googleProfile: any) => Promise<void>;
-  phoneSignIn: (phone: string, otp: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
   updateUserCoords: (lat: number, lon: number, name: string) => Promise<void>;
@@ -38,19 +37,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserType | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchUser = async () => {
+  const fetchUser = async (interactive = false) => {
+    const token = localStorage.getItem('token');
     try {
-      const token = localStorage.getItem('token');
       if (token) {
         const userData = await api.auth.getMe();
-        setUser(userData);
+        if (token === localStorage.getItem('token')) setUser(userData);
       } else {
         setUser(null);
       }
     } catch (err) {
-      console.error('Failed to load user session', err);
-      localStorage.removeItem('token');
+      if (token !== localStorage.getItem('token')) return;
+      if (err instanceof ApiError && err.statusCode === 401) localStorage.removeItem('token');
       setUser(null);
+      if (interactive) throw err;
     } finally {
       setLoading(false);
     }
@@ -65,7 +65,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const response = await api.auth.login(emailOrUsername, password);
       localStorage.setItem('token', response.access_token);
-      await fetchUser();
+      await fetchUser(true);
     } catch (err) {
       setLoading(false);
       throw err;
@@ -77,31 +77,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const response = await api.auth.signup(userData);
       localStorage.setItem('token', response.access_token);
-      await fetchUser();
-    } catch (err) {
-      setLoading(false);
-      throw err;
-    }
-  };
-
-  const googleSignIn = async (googleProfile: any) => {
-    setLoading(true);
-    try {
-      const response = await api.auth.googleLogin(googleProfile);
-      localStorage.setItem('token', response.access_token);
-      await fetchUser();
-    } catch (err) {
-      setLoading(false);
-      throw err;
-    }
-  };
-
-  const phoneSignIn = async (phone: string, otp: string) => {
-    setLoading(true);
-    try {
-      const response = await api.auth.phoneLogin(phone, otp);
-      localStorage.setItem('token', response.access_token);
-      await fetchUser();
+      await fetchUser(true);
     } catch (err) {
       setLoading(false);
       throw err;
@@ -144,8 +120,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         login,
         signup,
-        googleSignIn,
-        phoneSignIn,
         logout,
         refreshUser,
         updateUserCoords,

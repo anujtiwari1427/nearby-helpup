@@ -36,14 +36,6 @@ export const Profile: React.FC = () => {
   const [reviews, setReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Verification Simulation modal states
-  const [showVerifyModal, setShowVerifyModal] = useState(false);
-  const [verifyStep, setVerifyStep] = useState(1); // 1 = input details, 2 = upload ID doc, 3 = OTP mock, 4 = success
-  const [verifyName, setVerifyName] = useState('');
-  const [verifyPhone, setVerifyPhone] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
-
   // Profile edit states
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState('');
@@ -115,29 +107,6 @@ export const Profile: React.FC = () => {
     }
   };
 
-  // Simulate OTP code submission
-  const handleVerifySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsVerifying(true);
-    
-    // Simulate a API loading duration
-    setTimeout(async () => {
-      try {
-        if (currentUser?.id) {
-          // Verify on backend
-          await api.admin.verifyUser(currentUser.id);
-          // Reload
-          loadProfile();
-          setVerifyStep(4);
-        }
-      } catch (err) {
-        alert('Verification process failed.');
-      } finally {
-        setIsVerifying(false);
-      }
-    }, 1500);
-  };
-
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-20">
@@ -163,121 +132,6 @@ export const Profile: React.FC = () => {
   return (
     <div className="flex-1 p-6 md:p-8 max-w-5xl mx-auto flex flex-col gap-6 md:gap-8 pb-20 w-full">
       
-      {/* Verification Simulation Modal */}
-      {showVerifyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
-          <GlassCard className="max-w-sm w-full p-6 flex flex-col gap-4" hoverEffect={false}>
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-sm font-extrabold text-slate-850 dark:text-white flex items-center gap-1.5 font-sans">
-                <Sparkles className="h-4.5 w-4.5 text-indigo-500" />
-                <span>Verify Identity & Phone</span>
-              </h3>
-              <button onClick={() => setShowVerifyModal(false)} className="text-slate-400 hover:text-slate-655">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {verifyStep === 1 && (
-              <div className="flex flex-col gap-4">
-                <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 text-[11px] text-slate-550 leading-normal rounded-xl border border-indigo-100/10">
-                  Submit your phone number to receive a verification OTP code code.
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[9px] font-bold uppercase text-slate-400">Full Legal Name</label>
-                  <input
-                    type="text"
-                    value={verifyName}
-                    onChange={(e) => setVerifyName(e.target.value)}
-                    placeholder="e.g. Priyanshu Sharma"
-                    className="h-10 px-3 rounded-lg border border-slate-205 text-xs dark:bg-slate-900 dark:border-slate-850 dark:text-white"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[9px] font-bold uppercase text-slate-400">Mobile Phone Number</label>
-                  <input
-                    type="text"
-                    value={verifyPhone}
-                    onChange={(e) => setVerifyPhone(e.target.value)}
-                    placeholder="e.g. +91 9876543210"
-                    className="h-10 px-3 rounded-lg border border-slate-205 text-xs dark:bg-slate-900 dark:border-slate-850 dark:text-white"
-                  />
-                </div>
-                <button
-                  onClick={() => setVerifyStep(2)}
-                  className="h-10 bg-indigo-650 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition-all"
-                >
-                  Send OTP Code
-                </button>
-              </div>
-            )}
-
-            {verifyStep === 2 && (
-              <div className="flex flex-col gap-4">
-                <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 text-[11px] text-slate-550 leading-normal rounded-xl border border-indigo-100/10">
-                  Upload an image of your Student ID or Government ID Card to verify your affiliation.
-                </div>
-                <div className="border border-dashed border-slate-200 rounded-xl p-6 flex flex-col items-center justify-center gap-2 bg-slate-50 dark:bg-slate-900 dark:border-slate-800">
-                  <FileText className="h-8 w-8 text-indigo-500" />
-                  <span className="text-[10px] font-semibold text-slate-500">Student_ID_Card.jpg</span>
-                  <span className="text-[8px] text-slate-400">Uploaded successfully</span>
-                </div>
-                <button
-                  onClick={() => setVerifyStep(3)}
-                  className="h-10 bg-indigo-650 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition-all"
-                >
-                  Proceed to OTP Verification
-                </button>
-              </div>
-            )}
-
-            {verifyStep === 3 && (
-              <form onSubmit={handleVerifySubmit} className="flex flex-col gap-4">
-                <div className="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 text-[11px] text-slate-550 leading-normal rounded-xl border border-indigo-100/10">
-                  Enter the 6-digit OTP code sent to your mobile phone.
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[9px] font-bold uppercase text-slate-400">OTP Code</label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="123456"
-                    className="h-10 px-3 rounded-lg border border-slate-205 text-xs text-center tracking-widest font-bold dark:bg-slate-900 dark:border-slate-850 dark:text-white"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isVerifying}
-                  className="h-10 bg-indigo-650 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center"
-                >
-                  {isVerifying ? 'Verifying...' : 'Submit Code'}
-                </button>
-              </form>
-            )}
-
-            {verifyStep === 4 && (
-              <div className="flex flex-col items-center gap-4 text-center py-4">
-                <CheckCircle className="h-12 w-12 text-emerald-500 animate-bounce" />
-                <div>
-                  <h4 className="text-xs font-bold">Verification Complete!</h4>
-                  <p className="text-[10px] text-slate-400 mt-1">Your trust score has been boosted and identity verified badge issued.</p>
-                </div>
-                <button
-                  onClick={() => {
-                    setShowVerifyModal(false);
-                    setVerifyStep(1);
-                  }}
-                  className="w-full h-10 bg-slate-900 text-white hover:bg-slate-850 dark:bg-slate-800 dark:hover:bg-slate-850 rounded-xl text-xs font-bold transition-all"
-                >
-                  Close Panel
-                </button>
-              </div>
-            )}
-          </GlassCard>
-        </div>
-      )}
-
       {/* Main Profile Header Card */}
       <GlassCard className="p-6 md:p-8 flex flex-col md:flex-row gap-6 items-start md:items-center justify-between border-slate-100/50">
         <div className="flex flex-col md:flex-row gap-5 items-start md:items-center">
@@ -319,15 +173,6 @@ export const Profile: React.FC = () => {
         <div className="flex gap-2.5 w-full md:w-auto self-stretch md:self-auto shrink-0 justify-end">
           {isOwnProfile ? (
             <>
-              {!profileUser.identity_verified && (
-                <button
-                  onClick={() => setShowVerifyModal(true)}
-                  className="rounded-xl bg-gradient-to-r from-indigo-600 to-purple-500 hover:from-indigo-500 hover:to-purple-400 text-white font-bold text-xs px-5 py-3 transition-all duration-300 flex items-center gap-1.5 shadow-lg shadow-indigo-500/20 dark:shadow-indigo-500/10 hover:-translate-y-[1px]"
-                >
-                  <UserCheck className="h-4.5 w-4.5" />
-                  <span>Verify Profile</span>
-                </button>
-              )}
               <button
                 onClick={() => setIsEditing(!isEditing)}
                 className="rounded-xl border border-slate-205 hover:bg-slate-50 text-slate-700 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900 font-bold text-xs px-5 py-3 transition-all flex items-center gap-1.5"

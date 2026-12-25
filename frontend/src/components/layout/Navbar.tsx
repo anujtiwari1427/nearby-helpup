@@ -57,22 +57,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMobileMenuToggle }) 
     }
   };
 
-  const handleSimulateLocationChange = () => {
-    // DTU coords standard: 28.7501, 77.1177. Let's toggle slightly
-    const randomOffsetLat = (Math.random() - 0.5) * 0.01;
-    const randomOffsetLon = (Math.random() - 0.5) * 0.01;
-    const newLat = 28.7501 + randomOffsetLat;
-    const newLon = 77.1177 + randomOffsetLon;
-    const locationNames = [
-      'Bawana Road, Rohini',
-      'DTU Main Library, Rohini',
-      'Sector 16 Market, Rohini',
-      'DTU Hostels, New Delhi'
-    ];
-    const randomName = locationNames[Math.floor(Math.random() * locationNames.length)];
-    updateUserCoords(newLat, newLon, randomName);
-  };
-
   const handleUseBrowserGPS = () => {
     if (!navigator.geolocation) {
       alert("Geolocation is not supported by your browser");
@@ -159,7 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMobileMenuToggle }) 
             >
               <MapPin className="h-3.5 w-3.5 text-indigo-500" />
               <span className="max-w-[120px] md:max-w-[200px] truncate">
-                {user.location_name || 'Set Location'}
+                {user.location_lat == null ? 'Set location' : user.location_name}
               </span>
             </button>
             
@@ -174,20 +158,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMobileMenuToggle }) 
                   className="flex items-center gap-2 rounded-xl p-2.5 text-xs text-left font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-350 dark:hover:bg-slate-800/40 w-full transition-all disabled:opacity-50"
                 >
                   <span>🌐</span>
-                  <span className="flex-1">{locLoading ? "Detecting GPS..." : "Use Browser GPS"}</span>
+                  <span className="flex-1">{locLoading ? "Detecting GPS..." : "Use my location"}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSimulateLocationChange();
-                    setShowLocationMenu(false);
-                  }}
-                  className="flex items-center gap-2 rounded-xl p-2.5 text-xs text-left font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-350 dark:hover:bg-slate-800/40 w-full transition-all"
-                >
-                  <span>📍</span>
-                  <span className="flex-1">Simulate DTU Location</span>
-                </button>
+                
               </div>
             )}
           </div>

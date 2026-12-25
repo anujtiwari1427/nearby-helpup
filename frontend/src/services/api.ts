@@ -14,38 +14,113 @@ const getApiBaseUrl = () => {
 
 const BASE_URL = getApiBaseUrl();
 
+export class ApiError extends Error {
+  readonly statusCode: number;
+  constructor(message: string, statusCode: number) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+// Keep old server responses free of the original fixtures during rollout.
+function retired(value: any): boolean {
+  return !!value && ['admin', 'alice', 'rohan', 'priyanshu'].includes(value.username)
+    && value.email === value.username + '@helpup.com';
+}
+
+// Older recommendation responses omit the owner object. Match fixture content
+// only for those records, without assuming that a user ID belongs to a demo.
+const sampleRecords = new Map<string, string>([
+  [
+    "Scientific Calculator",
+    "Need a Casio scientific calculator for tomorrow's engineering exam (10 AM to 1 PM). Will return immediately after the exam."
+  ],
+  [
+    "Black Slim Blazer (Size M)",
+    "Formal slim fit black blazer, perfect for college presentations, interviews or guest lectures. Only lend to people with trust score > 70."
+  ],
+  [
+    "Principles of Physics Textbook",
+    "Resnick Halliday Walker Walker (10th Edition). Looking to trade this for a computer networks or operating system textbook."
+  ],
+  [
+    "Pack of 3 Novels",
+    "Giving away 'To Kill a Mockingbird', 'The Alchemist', and '1984'. All in readable condition. Just come and pick them up!"
+  ],
+  [
+    "React & Tailwind Tutoring",
+    "Can help you set up Vite projects, understand hooks, state management, or responsive styling with Tailwind. 1-2 hours slots."
+  ],
+  [
+    "Canon DSLR Camera Gimbal",
+    "Looking for a camera stabilizer/gimbal for a weekend short film shoot. Happy to exchange books or pay a small rental fee."
+  ],
+  [
+    "DTU Running Club",
+    "A group of DTU student runners, organizing weekend runs and training together."
+  ],
+  [
+    "Rohini Chess Alliance",
+    "Weekly offline chess meetups and tournaments in Rohini sector 16/17."
+  ],
+  [
+    "Robotics and AI Lab",
+    "Discussing AI advancements, deep learning, coding bots and building hardware together."
+  ],
+  [
+    "Weekend Morning Jog",
+    "A steady 5km run starting from the DTU Main Gate up to Rohini Sector 16 Park. Walkers are also welcome!"
+  ],
+  [
+    "Friendly Chess Blitz Tournament",
+    "Quick chess tournament with prizes (coffee + donuts!). Bring your own chessboard if available."
+  ]
+]);
+
+function available(item: any) {
+  if (!item?.owner && !item?.creator && item?.description &&
+      sampleRecords.get(item.title ?? item.name) === item.description) return false;
+  return ![item, item?.owner, item?.creator, item?.user, item?.user1, item?.user2, item?.sender, item?.author].some(retired);
+}
+
 async function fetchApi(endpoint: string, options: RequestInit = {}) {
   const token = localStorage.getItem('token');
-  const headers = new Headers(options.headers || {});
-  
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
+  const headers = new Headers(options.headers);
+  if (token && !headers.has('Authorization') && !['/auth/login','/auth/signup'].includes(endpoint)) {
+    headers.set('Authorization', 'Bearer ' + token);
   }
-  
-  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+  if (options.body && !headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
-
-  if (!response.ok) {
-    let errorDetail = 'Something went wrong';
-    try {
-      const errData = await response.json();
-      errorDetail = errData.detail || errorDetail;
-    } catch (e) {
-      // JSON parsing failed
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timer = setTimeout(cancel, 60000);
+  if (options.signal?.aborted) cancel();
+  options.signal?.addEventListener('abort', cancel);
+  try {
+    const response = await fetch(BASE_URL + endpoint, { ...options, headers, signal: controller.signal });
+    if (response.status === 204) return {};
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data?.detail;
+      const message = typeof detail === 'string' ? detail : detail?.[0]?.msg;
+      throw new ApiError(message || 'Request failed. Please try again.', response.status);
     }
-    throw new Error(errorDetail);
+    if (data === null) throw new ApiError('Service unavailable. Please retry.', 503);
+    if (Array.isArray(data)) return data.filter(available);
+    for (const key of ['recommended_listings', 'recommended_events', 'recommended_communities']) {
+      if (Array.isArray(data[key])) data[key] = data[key].filter(available);
+    }
+    if (!available(data)) throw new ApiError('Account unavailable.', endpoint === '/auth/me' ? 401 : 404);
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError || options.signal?.aborted) throw error;
+    throw new ApiError('Could not reach Nearby HelpUp. Please check your connection and retry.', 0);
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', cancel);
   }
-
-  // Return empty object for empty responses (like deletes)
-  if (response.status === 204) return {};
-  
-  return response.json();
 }
 
 export const api = {
@@ -56,48 +131,16 @@ export const api = {
       formData.append('username', username);
       formData.append('password', password);
       
-      const res = await fetch(`${BASE_URL}/auth/login`, {
+      return fetchApi('/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: formData,
       });
-      if (!res.ok) {
-        let errorDetail = `Login failed (${res.status})`;
-        try {
-          const err = await res.json();
-          errorDetail = err.detail || errorDetail;
-        } catch (e) {
-          // response body was not valid JSON
-        }
-        throw new Error(errorDetail);
-      }
-      return res.json();
     },
     async signup(userData: any) {
       return fetchApi('/auth/signup', {
         method: 'POST',
         body: JSON.stringify(userData),
-      });
-    },
-    async googleLogin(profile: any) {
-      return fetchApi('/auth/google-login', {
-        method: 'POST',
-        body: JSON.stringify(profile),
-      });
-    },
-    async checkEmail(email: string): Promise<{ exists: boolean }> {
-      return fetchApi(`/auth/check-email?email=${encodeURIComponent(email)}`);
-    },
-    async phoneLogin(phone: string, otp: string): Promise<{ access_token: string; token_type: string }> {
-      return fetchApi('/auth/phone-login', {
-        method: 'POST',
-        body: JSON.stringify({ phone, otp }),
-      });
-    },
-    async requestOtp(phone: string): Promise<{ message: string; otp: string }> {
-      return fetchApi('/auth/request-otp', {
-        method: 'POST',
-        body: JSON.stringify({ phone }),
       });
     },
     async getMe() {
@@ -107,7 +150,7 @@ export const api = {
 
   // Listings API
   listings: {
-    async getAll(params: { type?: string; category?: string; search?: string; lat?: number; lon?: number; radius?: number; is_emergency?: boolean } = {}) {
+    async getAll(params: { type?: string; category?: string; search?: string; lat?: number; lon?: number; radius?: number; is_emergency?: boolean } = {}, signal?: AbortSignal) {
       const query = new URLSearchParams();
       if (params.type) query.append('type', params.type);
       if (params.category) query.append('category', params.category);
@@ -117,7 +160,7 @@ export const api = {
       if (params.radius !== undefined) query.append('radius', params.radius.toString());
       if (params.is_emergency !== undefined) query.append('is_emergency', params.is_emergency.toString());
 
-      return fetchApi(`/listings/?${query.toString()}`);
+      return fetchApi(`/listings/?${query.toString()}`, {signal});
     },
     async getById(id: number) {
       return fetchApi(`/listings/${id}`);
@@ -180,18 +223,9 @@ export const api = {
         const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         return `${wsProtocol}//${import.meta.env.VITE_WS_URL}/api/v1/chats/ws/${chatId}?token=${encodeURIComponent(token)}`;
       }
-      if (import.meta.env.VITE_API_URL) {
-        try {
-          const url = new URL(import.meta.env.VITE_API_URL);
-          const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-          return `${wsProtocol}//${url.host}/api/v1/chats/ws/${chatId}?token=${encodeURIComponent(token)}`;
-        } catch (e) {
-          // fallback to default
-        }
-      }
-      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsHost = (typeof window !== 'undefined' && window.location.port === '5173' ? 'localhost:8000' : window.location.host);
-      return `${wsProtocol}//${wsHost}/api/v1/chats/ws/${chatId}?token=${encodeURIComponent(token)}`;
+      const url = new URL(BASE_URL, window.location.origin);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      return url.href.replace(/\/$/, '') + '/chats/ws/' + chatId + '?token=' + encodeURIComponent(token);
     }
   },
 

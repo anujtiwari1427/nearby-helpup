@@ -31,7 +31,7 @@ export const Sidebar: React.FC<{mobile?: boolean}> = ({ mobile }) => {
     { name: 'My Profile', path: `/profile/${user?.id || ''}`, icon: UserIcon },
   ];
 
-  const isAdmin = user?.username.toLowerCase() === 'admin' || user?.id === 1;
+  const isAdmin = user?.is_admin === true;
 
   const isActive = (path: string) => {
     return location.pathname.startsWith(path);

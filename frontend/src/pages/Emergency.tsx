@@ -20,9 +20,11 @@ export const Emergency: React.FC = () => {
   
   // Emergency states
   const [emergencies, setEmergencies] = useState<any[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const fetchEmergencies = async () => {
+    setFailed(false);
     setLoading(true);
     try {
       const data = await api.listings.getAll({
@@ -30,7 +32,7 @@ export const Emergency: React.FC = () => {
       });
       setEmergencies(data);
     } catch (err) {
-      console.error('Failed to load emergencies', err);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -108,7 +110,7 @@ export const Emergency: React.FC = () => {
       </div>
 
       {/* Emergency feed */}
-      {loading ? (
+      {failed ? (<button className="p-6 underline" onClick={fetchEmergencies}>Could not load requests. Retry</button>) : loading ? (
         <div className="grid md:grid-cols-2 gap-6">
           {[1, 2].map((n) => (
             <div key={n} className="h-48 w-full bg-white dark:bg-slate-900/50 rounded-2xl border border-slate-150 animate-skeleton" />
@@ -144,7 +146,7 @@ export const Emergency: React.FC = () => {
 
               <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                 <MapPin className="h-4 w-4 text-indigo-500 shrink-0" />
-                <span>{item.location_name} • Verified Location Coords</span>
+                <span>{item.location_name}</span>
               </div>
 
               <div className="flex items-center justify-between border-t border-rose-100/50 dark:border-rose-950/20 pt-4 mt-2">

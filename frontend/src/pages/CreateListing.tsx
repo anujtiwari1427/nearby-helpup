@@ -18,6 +18,7 @@ export const CreateListing: React.FC = () => {
   const navigate = useNavigate();
 
   // Form Steps: 1 = Category & Type, 2 = Details, 3 = Location & Expiry
+  const [saving, setSaving] = useState(false);
   const [formStep, setFormStep] = useState(1);
 
   // Listing fields
@@ -26,9 +27,9 @@ export const CreateListing: React.FC = () => {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Electronics');
   const [images, setImages] = useState('');
-  const [locName, setLocName] = useState(user?.location_name || 'DTU Campus, Rohini');
-  const [lat, setLat] = useState(user?.location_lat || 28.7501);
-  const [lon, setLon] = useState(user?.location_lon || 77.1177);
+  const [locName, setLocName] = useState(user?.location_name || 'Nearby');
+  const [lat, setLat] = useState(user?.location_lat?.toString() ?? '');
+  const [lon, setLon] = useState(user?.location_lon?.toString() ?? '');
   
   // Expirations
   const [isEmergency, setIsEmergency] = useState(false);
@@ -69,6 +70,11 @@ export const CreateListing: React.FC = () => {
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || formStep !== 3) return;
+    if (!lat || !lon || Math.abs(Number(lat)) > 90 || Math.abs(Number(lon)) > 180) {
+      setSpamAlert('Choose a valid location before posting.');
+      return;
+    }
     setSpamAlert(null);
 
     if (!title.trim()) {
@@ -77,6 +83,7 @@ export const CreateListing: React.FC = () => {
     }
 
     try {
+      setSaving(true);
       // 1. Trigger Spam & Moderation Scanner
       const spamRes = await api.ai.checkSpam(description || title);
       if (spamRes.is_spam) {
@@ -92,8 +99,8 @@ export const CreateListing: React.FC = () => {
         category,
         images: images || undefined,
         location_name: locName,
-        location_lat: lat,
-        location_lon: lon,
+        location_lat: Number(lat),
+        location_lon: Number(lon),
         is_emergency: isEmergency,
         reward
       });
@@ -101,7 +108,9 @@ export const CreateListing: React.FC = () => {
       alert('Listing created successfully!');
       navigate('/home');
     } catch (err) {
-      alert('Failed to submit listing details');
+      setSpamAlert('Could not post your listing. Please retry.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -258,14 +267,23 @@ export const CreateListing: React.FC = () => {
             {/* STEP 3: Location Coordinates & Expiry */}
             {formStep === 3 && (
               <div className="flex flex-col gap-4 animate-fade-in">
+                <button type="button" className="p-3 rounded-xl border font-semibold" onClick={() => {
+                  if (!navigator.geolocation) { setSpamAlert('Enter coordinates manually.'); return; }
+                  navigator.geolocation.getCurrentPosition(({coords}) => {
+                    setLat(coords.latitude.toFixed(3));
+                    setLon(coords.longitude.toFixed(3));
+                    setSpamAlert(null);
+                  }, () => setSpamAlert('Location unavailable. Enter coordinates manually.'), {timeout: 10000});
+                }}>Use approximate location</button>
+                <p className="text-sm">Choose a public meeting point. Other people can see these coordinates.</p>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[10px] font-bold uppercase text-slate-400">Latitude Coordinates</label>
                     <input
                       type="number"
-                      step="0.0001"
+                      required step="any"
                       value={lat}
-                      onChange={(e) => setLat(parseFloat(e.target.value))}
+                      onChange={(e) => setLat(e.target.value)}
                       className="h-11 px-3 rounded-lg border border-slate-205 text-xs dark:bg-slate-900 dark:border-slate-850 dark:text-white"
                     />
                   </div>
@@ -273,9 +291,9 @@ export const CreateListing: React.FC = () => {
                     <label className="text-[10px] font-bold uppercase text-slate-400">Longitude Coordinates</label>
                     <input
                       type="number"
-                      step="0.0001"
+                      required step="any"
                       value={lon}
-                      onChange={(e) => setLon(parseFloat(e.target.value))}
+                      onChange={(e) => setLon(e.target.value)}
                       className="h-11 px-3 rounded-lg border border-slate-205 text-xs dark:bg-slate-900 dark:border-slate-850 dark:text-white"
                     />
                   </div>
@@ -325,10 +343,10 @@ export const CreateListing: React.FC = () => {
                     Back
                   </button>
                   <button
-                    type="submit"
+                    type="submit" disabled={saving}
                     className="rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xs h-11 flex-1 shadow-lg shadow-indigo-500/20 transition-all duration-300"
                   >
-                    Launch Listing Now
+                    {saving ? 'Posting…' : 'Post listing'}
                   </button>
                 </div>
               </div>

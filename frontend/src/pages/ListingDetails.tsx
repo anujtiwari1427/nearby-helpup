@@ -27,7 +27,7 @@ export const ListingDetails: React.FC = () => {
   // States
   const [listing, setListing] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [distance, setDistance] = useState<number>(1.2); // mock default distance in km
+  const [distance, setDistance] = useState<number | null>(null);
   
   // Barter state
   const [barterItemTitle, setBarterItemTitle] = useState('');
@@ -43,13 +43,13 @@ export const ListingDetails: React.FC = () => {
       const data = await api.listings.getById(listingId);
       setListing(data);
 
-      // Distance mock (using user coords if available)
-      if (user?.location_lat && user?.location_lon && data.location_lat && data.location_lon) {
-        // Simple mock delta distance
-        const latDelta = Math.abs(user.location_lat - data.location_lat);
-        const lonDelta = Math.abs(user.location_lon - data.location_lon);
-        const dist = Math.sqrt(latDelta * latDelta + lonDelta * lonDelta) * 111; // Approx km
-        setDistance(dist > 0.1 ? parseFloat(dist.toFixed(1)) : 0.2);
+      setDistance(null);
+      if (user?.location_lat != null && user.location_lon != null && data.location_lat != null && data.location_lon != null) {
+        const radians = Math.PI / 180;
+        const a = Math.sin((data.location_lat - user.location_lat) * radians / 2) ** 2 +
+          Math.cos(user.location_lat * radians) * Math.cos(data.location_lat * radians) *
+          Math.sin((data.location_lon - user.location_lon) * radians / 2) ** 2;
+        setDistance(12742 * Math.asin(Math.min(1, Math.sqrt(a))));
       }
 
       if (data.type === 'barter') {
@@ -180,7 +180,7 @@ export const ListingDetails: React.FC = () => {
 
               <div className="flex items-center gap-1.5 text-xs text-slate-455">
                 <MapPin className="h-4 w-4 text-rose-500 shrink-0" />
-                <span>{listing.location_name} ({distance} km away)</span>
+                <span>{listing.location_name}{distance != null && ` (about ${distance.toFixed(1)} km away)`}</span>
               </div>
 
               <div className="border-t border-slate-100 dark:border-slate-850 pt-4 flex flex-col gap-2">

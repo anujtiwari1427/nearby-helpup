@@ -31,13 +31,14 @@ export const Chat: React.FC = () => {
   const [messageText, setMessageText] = useState('');
   const [loading, setLoading] = useState(true);
 
-  // Typing simulator state
-  const [typingUser, setTypingUser] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [sending, setSending] = useState(false);
+  const chatId = useRef<number | null>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
 
   // Attachment controls
   const [showAttachments, setShowAttachments] = useState(false);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
-  const [attachedVoice, setAttachedVoice] = useState<string | null>(null);
   const [attachedLoc, setAttachedLoc] = useState<{lat: number, lon: number} | null>(null);
 
   const socketRef = useRef<WebSocket | null>(null);
@@ -49,27 +50,41 @@ export const Chat: React.FC = () => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, typingUser]);
+  }, [messages]);
 
-  const loadChats = async () => {
+  const loadChats = async (signal: AbortSignal) => {
     try {
       const data = await api.chats.getMyChats();
+      if (signal.aborted) return;
       setChats(data);
       if (data.length > 0 && !activeChat) {
-        handleSelectChat(data[0]);
+        const id = Number(new URLSearchParams(window.location.search).get('id'));
+        handleSelectChat(data.find((item: any) => item.id === id) || data[0]);
       }
     } catch (err) {
-      console.error('Failed to load chats', err);
+      if (!signal.aborted) setNotice('Could not load messages. Please refresh.');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadChats();
+    const controller = new AbortController();
+    loadChats(controller.signal);
+    return () => {
+      controller.abort();
+      chatId.current = null;
+      socketRef.current?.close();
+    };
   }, []);
 
   const handleSelectChat = async (chat: any) => {
+    chatId.current = chat.id;
+    setNotice('');
+    setMessageText('');
+    setAttachedImage(null);
+    setAttachedLoc(null);
+    setShowAttachments(false);
     setActiveChat(chat);
     setMessages(chat.messages || []);
     
@@ -85,6 +100,7 @@ export const Chat: React.FC = () => {
       socketRef.current = ws;
 
       ws.onmessage = (event) => {
+        if (socketRef.current !== ws || chatId.current !== chat.id) return;
         const data = JSON.parse(event.data);
         // Deduplicate messages
         setMessages((prev) => {
@@ -98,63 +114,68 @@ export const Chat: React.FC = () => {
       console.error('WebSocket connection failed', e);
     }
 
-    // Trigger mock typing indicator after selecting chat to simulate activity
-    setTimeout(() => {
-      const otherUser = chat.user1_id === user?.id ? chat.user2 : chat.user1;
-      setTypingUser(otherUser.name);
-      setTimeout(() => {
-        setTypingUser(null);
-      }, 2500);
-    }, 4000);
   };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageText.trim() && !attachedImage && !attachedVoice && !attachedLoc) return;
+    if (!messageText.trim() && !attachedImage && !attachedLoc) return;
 
     const payload = {
       content: messageText,
       image_url: attachedImage || "",
-      voice_url: attachedVoice || "",
       latitude: attachedLoc?.lat || null,
       longitude: attachedLoc?.lon || null
     };
 
-    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      // Send via WS
-      socketRef.current.send(JSON.stringify(payload));
-    } else {
-      // Fallback to HTTP
-      try {
+    if (sending) return;
+    setSending(true);
+    setNotice('');
+    try {
+      const socket = socketRef.current;
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(payload));
+      } else {
         const msg = await api.chats.sendMessage(activeChat.id, payload);
-        setMessages(prev => [...prev, msg]);
-      } catch (err) {
-        console.error('Failed to send message over HTTP', err);
+        if (chatId.current !== activeChat.id) return;
+        setMessages(prev => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
       }
+      setMessageText('');
+      setAttachedImage(null);
+      setAttachedLoc(null);
+      setShowAttachments(false);
+    } catch {
+      if (chatId.current === activeChat.id) setNotice('Message not sent. Try again.');
+    } finally {
+      setSending(false);
     }
-
-    // Reset fields
-    setMessageText('');
-    setAttachedImage(null);
-    setAttachedVoice(null);
-    setAttachedLoc(null);
-    setShowAttachments(false);
   };
 
-  // Mock attachment selections
-  const attachMockImage = () => {
-    setAttachedImage("https://images.unsplash.com/photo-1540553016722-983e48a2cd10?w=400&auto=format&fit=crop");
+  const attachImage = async (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+      setNotice('Choose an image under 5 MB.');
+      return;
+    }
     setShowAttachments(false);
+    setSending(true);
+    const id = chatId.current;
+    try {
+      const {url} = await api.upload.uploadImage(file);
+      if (id === chatId.current) { setAttachedImage(url); setNotice(''); }
+    } catch {
+      if (id === chatId.current) setNotice('Upload failed. Try another image.');
+    } finally { setSending(false); }
   };
 
-  const attachMockVoice = () => {
-    setAttachedVoice("mock_voice_recording.mp3");
+  const attachLocation = () => {
+    const id = chatId.current;
     setShowAttachments(false);
-  };
-
-  const attachMockLocation = () => {
-    setAttachedLoc({ lat: 28.7501, lon: 77.1177 });
-    setShowAttachments(false);
+    if (!navigator.geolocation) { setNotice('Location unavailable.'); return; }
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      if (id !== chatId.current) return;
+      setAttachedLoc({lat: coords.latitude, lon: coords.longitude});
+      setNotice('');
+    }, () => { if (id === chatId.current) setNotice('Location unavailable.'); }, {timeout: 10000});
   };
 
   if (loading) {
@@ -166,10 +187,10 @@ export const Chat: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row h-[calc(100vh-64px)] overflow-hidden w-full bg-slate-50 dark:bg-slate-900/10">
+    <div className="flex-1 flex flex-col md:flex-row h-[calc(100dvh-64px)] overflow-hidden w-full bg-slate-50 dark:bg-slate-900/10">
       
       {/* 1. Chats Sidebar list */}
-      <aside className="w-full md:w-64 bg-white/80 backdrop-blur-sm border-r border-slate-200/50 dark:bg-slate-950/80 dark:border-slate-850 flex flex-col h-auto md:h-full shrink-0">
+      <aside className="w-full md:w-64 bg-white/80 backdrop-blur-sm border-r border-slate-200/50 dark:bg-slate-950/80 dark:border-slate-850 flex flex-col max-h-[30dvh] md:max-h-none md:h-full shrink-0">
         <div className="p-4 border-b border-slate-100 dark:border-slate-850">
           <h3 className="font-extrabold text-sm text-slate-850 dark:text-white font-sans">
             Private Messages
@@ -198,7 +219,6 @@ export const Chat: React.FC = () => {
                       alt=""
                       className="h-9 w-9 rounded-lg object-cover bg-slate-50"
                     />
-                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-950" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <h4 className="text-xs font-bold text-slate-850 dark:text-white truncate">
@@ -215,14 +235,14 @@ export const Chat: React.FC = () => {
             })
           ) : (
             <div className="text-center py-10 text-xs text-slate-400">
-              No chat logs found.
+              {notice || 'No conversations yet.'}
             </div>
           )}
         </div>
       </aside>
 
       {/* 2. Chat Conversation Box */}
-      <div className="flex-1 flex flex-col justify-between h-full bg-white dark:bg-slate-950 relative">
+      <div className="min-h-0 flex-1 flex flex-col justify-between bg-white dark:bg-slate-950 relative">
         {activeChat ? (
           <>
             {/* Header info */}
@@ -234,24 +254,15 @@ export const Chat: React.FC = () => {
                     alt=""
                     className="h-9 w-9 rounded-lg object-cover bg-slate-50"
                   />
-                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-905" />
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-850 dark:text-white">
                     {(activeChat.user1_id === user?.id ? activeChat.user2 : activeChat.user1).name}
                   </h4>
-                  <span className="text-[9px] text-slate-400">Online • Verified Helper</span>
                 </div>
               </div>
               
-              <div className="flex items-center gap-3">
-                <button className="p-2 border border-slate-100 rounded-lg text-slate-455 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900" title="Audio Call Ready">
-                  <Phone className="h-4 w-4" />
-                </button>
-                <button className="p-2 border border-slate-100 rounded-lg text-slate-455 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900" title="Video Call Ready">
-                  <Video className="h-4 w-4" />
-                </button>
-              </div>
+              
             </div>
 
             {/* Messages Feed panel */}
@@ -303,28 +314,20 @@ export const Chat: React.FC = () => {
                 );
               })}
 
-              {/* Typing indicator */}
-              {typingUser && (
-                <div className="text-[10px] text-slate-400 italic animate-pulse">
-                  {typingUser} is typing...
-                </div>
-              )}
-
               <div ref={messagesEndRef} />
             </div>
 
             {/* Attachment preview if any selected */}
-            {(attachedImage || attachedVoice || attachedLoc) && (
+            {(attachedImage || attachedLoc) && (
               <div className="px-6 py-2 bg-indigo-50/50 border-t border-indigo-100/20 dark:bg-indigo-950/20 dark:border-indigo-900/30 flex items-center justify-between text-[10px] text-indigo-650 font-bold">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>
-                    Attachment loaded: {attachedImage ? 'Photo Image' : attachedVoice ? 'Audio Voice Recording' : 'Map Location Coordinates'}
+                    Attachment loaded: {attachedImage ? 'Photo Image' : 'Map Location Coordinates'}
                   </span>
                 </div>
                 <button onClick={() => {
                   setAttachedImage(null);
-                  setAttachedVoice(null);
                   setAttachedLoc(null);
                 }} className="text-slate-400 hover:text-slate-600">
                   <X className="h-4 w-4" />
@@ -336,25 +339,26 @@ export const Chat: React.FC = () => {
             <div className="relative">
               {showAttachments && (
                 <div className="absolute bottom-16 left-4 bg-white/95 backdrop-blur-xl border border-slate-200/40 dark:bg-slate-900/95 dark:border-slate-800/40 rounded-2xl p-4 flex flex-col gap-2.5 shadow-2xl w-44 z-20 animate-scale-in">
-                  <button onClick={attachMockImage} className="flex items-center gap-2.5 text-[10px] font-bold text-slate-700 hover:text-indigo-500 dark:text-slate-300 w-full text-left">
+                  <button onClick={() => filePicker.current?.click()} className="flex items-center gap-2.5 text-[10px] font-bold text-slate-700 hover:text-indigo-500 dark:text-slate-300 w-full text-left">
                     <Image className="h-4.5 w-4.5 text-indigo-550" />
                     <span>Upload Image</span>
                   </button>
-                  <button onClick={attachMockVoice} className="flex items-center gap-2.5 text-[10px] font-bold text-slate-700 hover:text-indigo-500 dark:text-slate-300 w-full text-left">
-                    <Mic className="h-4.5 w-4.5 text-emerald-555" />
-                    <span>Record Voice</span>
-                  </button>
-                  <button onClick={attachMockLocation} className="flex items-center gap-2.5 text-[10px] font-bold text-slate-700 hover:text-indigo-500 dark:text-slate-300 w-full text-left">
+                  <button onClick={attachLocation} className="flex items-center gap-2.5 text-[10px] font-bold text-slate-700 hover:text-indigo-500 dark:text-slate-300 w-full text-left">
                     <MapPin className="h-4.5 w-4.5 text-rose-550" />
                     <span>Share Location</span>
                   </button>
                 </div>
               )}
 
+              <input ref={filePicker} hidden type="file" accept="image/*" onChange={e => {
+                void attachImage(e.currentTarget.files?.[0]);
+                e.currentTarget.value = '';
+              }} />
+              {notice && <p role="alert" className="px-4 py-2 text-sm">{notice}</p>}
               <form onSubmit={handleSend} className="bg-white dark:bg-slate-950 border-t border-slate-100 dark:border-slate-850 p-4 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowAttachments(!showAttachments)}
+                  aria-label="Add attachment" disabled={sending} onClick={() => setShowAttachments(!showAttachments)}
                   className="h-11 w-11 rounded-xl border border-slate-200 text-slate-455 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900 flex items-center justify-center shrink-0"
                 >
                   <Plus className="h-4.5 w-4.5" />
@@ -363,13 +367,13 @@ export const Chat: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Type message here..."
-                  value={messageText}
+                  disabled={sending} value={messageText}
                   onChange={(e) => setMessageText(e.target.value)}
-                  className="flex-1 h-11 px-4 text-xs rounded-xl bg-slate-50 border border-slate-200 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:bg-slate-900 dark:border-slate-800 dark:text-white"
+                  className="min-w-0 flex-1 h-11 px-4 text-xs rounded-xl bg-slate-50 border border-slate-200 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:bg-slate-900 dark:border-slate-800 dark:text-white"
                 />
 
                 <button
-                  type="submit"
+                  type="submit" aria-label="Send message" disabled={sending}
                   className="h-11 w-11 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-purple-500 text-white flex items-center justify-center transition-all duration-300 shadow-lg shadow-indigo-500/20 shrink-0 hover:-translate-y-[1px]"
                 >
                   <Send className="h-4.5 w-4.5" />
