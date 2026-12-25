@@ -26,6 +26,7 @@ interface AuthContextType {
   loading: boolean;
   login: (emailOrUsername: string, password: string) => Promise<void>;
   signup: (userData: any) => Promise<void>;
+  acceptSession: (token: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
   updateUserCoords: (lat: number, lon: number, name: string) => Promise<void>;
@@ -60,12 +61,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchUser();
   }, []);
 
+  const acceptSession = async (token: string) => {
+    if (!token) throw new Error('Sign-in failed. Please try again.');
+    localStorage.setItem('token', token);
+    await fetchUser(true);
+  };
+
   const login = async (emailOrUsername: string, password: string) => {
     setLoading(true);
     try {
       const response = await api.auth.login(emailOrUsername, password);
-      localStorage.setItem('token', response.access_token);
-      await fetchUser(true);
+      await acceptSession(response.access_token);
     } catch (err) {
       setLoading(false);
       throw err;
@@ -76,8 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       const response = await api.auth.signup(userData);
-      localStorage.setItem('token', response.access_token);
-      await fetchUser(true);
+      await acceptSession(response.access_token);
     } catch (err) {
       setLoading(false);
       throw err;
@@ -118,6 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         loading,
+        acceptSession,
         login,
         signup,
         logout,

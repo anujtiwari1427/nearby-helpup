@@ -86,7 +86,7 @@ function available(item: any) {
 async function fetchApi(endpoint: string, options: RequestInit = {}) {
   const token = localStorage.getItem('token');
   const headers = new Headers(options.headers);
-  if (token && !headers.has('Authorization') && !['/auth/login','/auth/signup'].includes(endpoint)) {
+  if (token && !endpoint.startsWith('/auth/google/') && !headers.has('Authorization') && !['/auth/login','/auth/signup'].includes(endpoint)) {
     headers.set('Authorization', 'Bearer ' + token);
   }
   if (options.body && !headers.has('Content-Type') && !(options.body instanceof FormData)) {
@@ -126,6 +126,18 @@ async function fetchApi(endpoint: string, options: RequestInit = {}) {
 export const api = {
   // Auth API
   auth: {
+    googleBrowser: BASE_URL + '/auth/google/browser',
+    googleConfig(signal: AbortSignal): Promise<{client_id: string | null}> {
+      return fetchApi('/auth/google/config', { signal, cache: 'no-store' });
+    },
+    googleLogin(credential: string, mobile: boolean, password?: string): Promise<{access_token: string} | {code: string}> {
+      return fetchApi('/auth/google/login', {
+        method: 'POST', body: JSON.stringify({credential, mobile, password}),
+      });
+    },
+    exchangeCode(code: string): Promise<{access_token: string}> {
+      return fetchApi('/auth/google/exchange', { method: 'POST', body: JSON.stringify({code}) });
+    },
     async login(username: string, password: string): Promise<{ access_token: string; token_type: string }> {
       const formData = new URLSearchParams();
       formData.append('username', username);
