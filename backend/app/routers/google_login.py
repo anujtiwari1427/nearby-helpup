@@ -48,7 +48,10 @@ class Exchange(BaseModel):
 
 
 def client_id():
-    value = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    # Manual Render deployments may not inherit the Blueprint environment.
+    production = os.getenv("RENDER_EXTERNAL_HOSTNAME") == "nearby-helpup-backend-pq3w.onrender.com"
+    default = "401820413933-mi81nriei4p8rrhrc63vh5hvkukasl48.apps.googleusercontent.com" if production else ""
+    value = os.getenv("GOOGLE_CLIENT_ID", default).strip()
     return value if re.fullmatch(r"[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com", value) else None
 
 

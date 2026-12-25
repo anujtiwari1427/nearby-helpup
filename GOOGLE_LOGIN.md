@@ -7,4 +7,4 @@
 5. Test sign-in in a browser. A matching email requires the existing Nearby HelpUp password before the Google identity can be linked. Later logins use Google's stable account identifier.
 6. In the Android app, choose Google in the browser. Copy the single-use code back into the app within two minutes. Never share the code.
 
-To disable Google login, unset GOOGLE_CLIENT_ID and restart the service. Email sign-in remains available.
+The production Render hostname has the public client ID as a fallback. To disable Google login, set GOOGLE_CLIENT_ID to disabled and restart the service. Email sign-in remains available.

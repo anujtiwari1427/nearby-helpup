@@ -12,6 +12,8 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: GOOGLE_CLIENT_ID
+        value: "401820413933-mi81nriei4p8rrhrc63vh5hvkukasl48.apps.googleusercontent.com"
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
