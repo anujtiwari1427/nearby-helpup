@@ -98,3 +98,7 @@ def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = 
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+# Register the identity tables before main calls Base.metadata.create_all.
+from app.routers.google_login import router as google_router
+router.include_router(google_router)

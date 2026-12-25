@@ -1,0 +1,24 @@
+name: Check real accounts
+on:
+  push:
+    branches: [check/google-login]
+permissions:
+  contents: read
+jobs:
+  accounts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q -r requirements.txt httpx
+      - run: python check_accounts.py
+        env:
+          DATABASE_URL: sqlite:///./temporary-test.db
+          SECRET_KEY: temporary-test-only-aaaaaaaaaaaaaaaaaaaaa
